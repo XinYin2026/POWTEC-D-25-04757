@@ -1,0 +1,229 @@
+;fname:contact.dat
+;%%%%%%%%%%碰撞
+new
+restore planeone1.sav
+
+set fishcall  0 remove make_slope;%%%%结束前边的循环，重新开始循环
+def contact_def
+
+;a=10.0/180.0*pi  
+c=11.5/180.0*pi;%%%%%%%%冲击角度,为冲击速度在X-Z平面投影与X轴的夹角。
+v_in=1.0;冲击速度。
+rat=1.0
+ki=0
+dpi =180.0
+bid = 20001;%%%%%%入射粒子的id
+hh = 0.0
+rr=0.00016
+xx=0.02196-0.01071+0.00025*(1101-1100)
+yy=0.0135+0.00042
+problemtime=0.0
+dtt=1.556e-7
+rin=rr*rat
+ e=0.7                                ;沙粒的恢复系数
+n_damp=-ln(e)/((pi^2+(ln(e))^2))^0.5        ;normal contact damp ratio
+s_damp=1.0                                    ;shear contact damp ratio  
+  num=0
+  nub=0
+  times=0
+ times1=0
+ times2=0
+  num0=0
+  
+  array velo_ro(5000)
+  array e_ki(5000)
+  array e_ro(5000)
+  array stat(5000)
+  array idbp(5000)
+  array creep(5000)
+  array r_cr(5000)
+  array velo_xcr(5000)
+  array velo_ycr(5000)
+  array velo_cr(5000)
+  array angle_cr(5000)
+  array xxx(5000)
+  array yyy(5000)
+;%%%%%设置冲击速度
+  v_x=v_in*cos(c)
+  v_y=-v_in*sin(c)
+
+  loop n(1,5000)
+   idbp(n)=0
+   velo_ro(n)=0
+   e_ro(n)=0
+   e_ki(n)=0
+   stat(n)=0
+   creep(n)=0
+   r_cr(n)=0
+   velo_xcr(n)=0
+   velo_ycr(n)=0
+   velo_cr(n)=0
+   angle_cr(n)=0
+  end_loop                                
+
+  bp=ball_head
+  loop while bp # null
+     b_xvel(bp)=0
+     b_yvel(bp)=0
+     b_ydisp(bp)=0
+     xxx(b_id(bp))=b_x(bp)
+     yyy(b_id(bp))=b_y(bp)
+     bp=b_next(bp)
+  end_loop
+
+bp=ball_head
+ loop while bp#null
+   b_xdisp(bp)=0
+   b_ydisp(bp)=0
+   bp=b_next(bp)
+ end_loop
+
+end
+contact_def
+
+  ball id=20001 x=xx y=yy rad=rr 
+  prop density=2650 kn=2e3 ks=2e3 fric=0.5
+  ini xvel=v_x yvel=v_y  range id=20001
+
+
+
+damp local 0.0 
+damp default viscous normal n_damp
+damp default viscous notens off
+damp default viscous shear s_damp
+
+def choose
+whilestepping
+
+bp=ball_head
+loop while bp # null
+if b_id(bp)<=5000 then
+ if stat(b_id(bp))#1 then
+ if stat(b_id(bp))#2 then
+  if stat(b_id(bp))#3 then
+  if (b_x(bp)-xxx(b_id(bp)))^2+(b_y(bp)-yyy(b_id(bp)))^2>=b_rad(bp)^2 then 
+  ; if abs(b_x(bp)-yy)>=0.00032 then   ;
+      ;ii=out(b_yvel(bp))   
+
+    stat(b_id(bp))=2
+     nub=nub+1
+      creep(nub)=b_id(bp)
+      r_cr(nub)=b_rad(bp)
+      velo_xcr(nub)=b_xvel(bp)
+      velo_ycr(nub)=b_yvel(bp)
+      velo_cr(nub)=(velo_xcr(nub)^2+velo_ycr(nub)^2)^0.5
+      e_ki(nub)=5300/3*pi*r_cr(nub)^3*velo_cr(nub)^2
+      velo_ro(nub)=b_rvel(bp)
+      e_ro(nub)=2120/3*pi*r_cr(nub)^5*velo_ro(nub)^2
+      angle_cr(nub)=(atan2(velo_ycr(nub),velo_xcr(nub))/pi)*dpi;%%%%溅射角将弧度转化为角度
+   ;ii=del_ball(bp)
+ ;  end_if
+ end_if
+end_if 
+end_if
+end_if
+end_if
+bp=b_next(bp)
+end_loop
+
+
+bp=ball_head
+          if b_id(bp)=20001 then
+      if b_ydisp(bp)>0.00032 then
+      if s12=0.0 then
+      if times=0 then
+      velo_x_re=b_xvel(bp)
+      velo_y_re=b_yvel(bp)
+      velo_re=(velo_x_re^2+velo_y_re^2)^0.5
+      angle_re=(atan2(velo_y_re,velo_x_re)/pi)*dpi;反弹角
+      velo_ro_re=b_rvel(bp)
+      e_ki_re=5300/3*pi*rr^3*velo_re^2
+      e_ro_re=2120/3*pi*rr^5*velo_ro_re^2
+      times=1
+    ; ii=del_ball(bp)
+      end_if
+     end_if 
+    end_if
+   end_if 
+problemtime=problemtime + dtt
+end
+choose 
+
+change c_index 1 range id=20001
+change c_index 0 range id=1,5000
+plot add ball yellow
+ 
+
+;hist pp
+hist num 
+;hist ball xv id=20001
+;hist velo_x_re 
+;hist ball yv id=20001
+;hist velo_y_re  
+;hist ball s11 id=20001
+;hist angle_re
+hist problemtime
+;plot creat history
+plot add his 1 vs 2 
+;plot add his 2 3 vs 6
+;plot add his 4 5 vs 6 
+;plot show
+
+;set dt 3.0e-7;设置时间步密度。
+cycle 100000
+
+
+def output
+array velo_ro1(150) e_ki1(150)  velu_re(7) e_ro1(150) r_cr1(150) velo_xcr1(150) velo_ycr1(150) velo_cr1(150) angle_cr1(150)
+
+loop n(1,150)
+ velo_ro1(n)=string(velo_ro(n))
+ e_ki1(n)=string(e_ki(n))
+  e_ro1(n)=string(e_ro(n))
+     r_cr1(n)=string(r_cr(n))
+   velo_xcr1(n)=string(velo_xcr(n))
+   velo_ycr1(n)=string(velo_ycr(n))
+   velo_cr1(n)=string(velo_cr(n))
+   angle_cr1(n)=string(angle_cr(n))
+end_loop
+
+status31=open('velo_ro1101.fio',1,1)
+status32=write(velo_ro1,150)
+status33=close
+status41=open('e_ki1101.fio',1,1)
+status42=write(e_ki1,150)
+status43=close
+status61=open('velo_xcr1101.fio',1,1)
+status62=write(velo_xcr1,150)
+status63=close
+status71=open('velo_ycr1101.fio',1,1)
+status72=write(velo_ycr1,150)
+status73=close
+status81=open('velo_cr1101.fio',1,1)
+status82=write(velo_cr1,150)
+status83=close
+status91=open('angle_cr1101.fio',1,1)
+status92=write(angle_cr1,150)
+status93=close
+status101=open('r_cr1101.fio',1,1)
+status102=write(r_cr1,150)
+status103=close
+velu_re(1)=string(velo_x_re)
+velu_re(2)=string(velo_y_re)
+velu_re(3)=string(velo_re)
+velu_re(4)=string(angle_re)
+velu_re(5)=string(velo_ro_re)
+velu_re(6)=string(e_ki_re)
+velu_re(7)=string(e_ro_re)
+status111=open('velu_re1101.fio',1,1)
+status112=write(velu_re,7)
+status113=close
+status121=open('e_ro1101.fio',1,1)
+status122=write(e_ro1,150)
+status123=close
+
+end
+output
+
+;print velo_x_re velo_y_re  velo_re angle_re ratio
+save planeone2.sav
